@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>clipcraft.ai — Reels & Shorts AI Studio</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 24px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin-bottom: 8px;
+    }
+    p.sub {
+      color: #94a3b8;
+      margin-top: 0;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 15px;
+    }
+    button {
+      margin-top: 16px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .output {
+      margin-top: 16px;
+      white-space: pre-wrap;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 100px;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>clipcraft.ai</h1>
+    <p class="sub">Reels & Shorts AI Studio — Scripts, Hooks & Captions</p>
+
+    <div class="card">
+      <h2>Script & Viral Hook Generator</h2>
+      <label for="topic">Video Topic</label>
+      <input id="topic" type="text" placeholder="e.g. Paisa bachane ke 3 tareeke" />
+
+      <label for="language">Language</label>
+      <select id="language">
+        <option value="Hinglish (Hindi + English)">Hinglish (Hindi + English)</option>
+        <option value="Hindi">Hindi</option>
+        <option value="English">English</option>
+      </select>
+
+      <label for="tone">Tone</label>
+      <select id="tone">
+        <option value="Viral / Catchy">Viral / Catchy</option>
+        <option value="Educational">Educational</option>
+        <option value="Storytelling">Storytelling</option>
+      </select>
+
+      <button id="generateBtn" type="button">Generate Script & Hooks</button>
+
+      <div id="output" class="output">Aapka AI output yahan dikhega...</div>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById("generateBtn");
+    const output = document.getElementById("output");
+
+    btn.addEventListener("click", async () => {
+      const topic = document.getElementById("topic").value.trim();
+      const language = document.getElementById("language").value;
+      const tone = document.getElementById("tone").value;
+
+      if (!topic) {
+        output.textContent = "Pehle koi Video Topic likho.";
+        return;
+      }
+
+      output.textContent = "Generating...";
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, language, tone })
+        });
+        const data = await res.json();
+        output.textContent = data.result || data.output || JSON.stringify(data, null, 2);
+      } catch (err) {
+        output.textContent = "Error: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
