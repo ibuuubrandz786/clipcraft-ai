@@ -106,7 +106,7 @@
 
     btn.addEventListener("click", async () => {
       const topic = document.getElementById("topic").value.trim();
-      const language = document.getElementById("language").value;
+      const lang = document.getElementById("language").value;
       const tone = document.getElementById("tone").value;
 
       if (!topic) {
@@ -116,13 +116,17 @@
 
       output.textContent = "Generating...";
       try {
-        const res = await fetch("/api/generate", {
+        const res = await fetch("/api/generate/script", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic, language, tone })
+          body: JSON.stringify({ topic, lang, tone })
         });
         const data = await res.json();
-        output.textContent = data.result || data.output || JSON.stringify(data, null, 2);
+        if (!res.ok) {
+          output.textContent = "Error: " + (data.error || "Request failed");
+          return;
+        }
+        output.textContent = data.text || data.result || data.output || JSON.stringify(data, null, 2);
       } catch (err) {
         output.textContent = "Error: " + err.message;
       }
