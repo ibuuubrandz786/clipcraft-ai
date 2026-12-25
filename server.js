@@ -1,18 +1,18 @@
-// clipcraft.ai backend — proxies AI generation requests to the Anthropic API.
+// clipcraft.ai backend — proxies AI generation requests to Google Gemini API.
 // Keeps the API key server-side only; the browser never sees it.
 
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
 
-const API_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
-const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
 if (!API_KEY) {
   console.warn(
-    '[clipcraft.ai] WARNING: ANTHROPIC_API_KEY is not set. ' +
-    'Copy .env.example to .env and add your key, or requests will fail with 500.'
+    '[clipcraft.ai] WARNING: GEMINI_API_KEY is not set. ' +
+    'Add GEMINI_API_KEY in Render Environment Variables.'
   );
 }
 
@@ -20,40 +20,34 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---- Helper: call Claude and return plain text ----
-async function callClaude({ system, user, maxTokens = 700 }) {
+// ---- Helper: call Gemini and return plain text ----
+async function callGemini({ system, user, maxTokens = 700 }) {
   if (!API_KEY) {
-    const err = new Error('Server is missing ANTHROPIC_API_KEY.');
+    const err = new Error('Server is missing GEMINI_API_KEY.');
     err.status = 500;
     throw err;
   }
 
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await fetch(`${GEMINI_URL}?key=${API_KEY}`, {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: MODEL,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content: user }],
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { maxOutputTokens: maxTokens },
     }),
   });
 
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    const err = new Error(`Anthropic API error (${res.status}): ${detail.slice(0, 300)}`);
+    const err = new Error(`Gemini API error (${res.status}): ${detail.slice(0, 300)}`);
     err.status = res.status === 429 ? 429 : 502;
     throw err;
   }
 
   const data = await res.json();
-  const text = (data.content || [])
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
+  const text = (data.candidates?.[0]?.content?.parts || [])
+    .map((p) => p.text || '')
     .join('\n')
     .trim();
 
@@ -95,7 +89,7 @@ app.post('/api/generate/script', async (req, res) => {
     'Keep it tight, specific to the topic (not generic), and natural to read aloud.';
 
   try {
-    const text = await callClaude({ system, user, maxTokens: 700 });
+    const text = await callGemini({ system, user, maxTokens: 700 });
     res.json({ text });
   } catch (err) {
     handleError(res, err);
@@ -119,7 +113,7 @@ app.post('/api/generate/caption', async (req, res) => {
     '(mix of broad and niche, no generic spam-only tags).';
 
   try {
-    const text = await callClaude({ system, user, maxTokens: 350 });
+    const text = await callGemini({ system, user, maxTokens: 350 });
     res.json({ text });
   } catch (err) {
     handleError(res, err);
@@ -139,13 +133,12 @@ app.post('/api/generate/ideas', async (req, res) => {
   const user = `Niche: "${niche.trim()}"\nGive 5 fresh, specific, currently-relevant video ideas for this niche.`;
 
   try {
-    const raw = await callClaude({ system, user, maxTokens: 400 });
+    const raw = await callGemini({ system, user, maxTokens: 400 });
     let ideas;
     try {
       const jsonMatch = raw.match(/\[[\s\S]*\]/);
       ideas = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
     } catch {
-      // Fallback: split into lines if the model didn't return clean JSON
       ideas = raw
         .split('\n')
         .map((l) => l.replace(/^[\s\-\d.\)]+/, '').trim())
