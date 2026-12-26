@@ -5,48 +5,45 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-const MODEL = "gemini-2.0-flash";
+const MODEL = "llama-3.3-70b-versatile";
 
 app.use(express.json());
 app.use(express.static("public"));
 
-async function callGemini(prompt) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+async function callGroq(prompt) {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is missing in environment variables.");
+    throw new Error("GROQ_API_KEY is missing in environment variables.");
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-
-  const response = await fetch(url, {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${apiKey}`
     },
     body: JSON.stringify({
-      contents: [
+      model: MODEL,
+      messages: [
         {
-          parts: [{ text: prompt }]
+          role: "user",
+          content: prompt
         }
-      ]
+      ],
+      temperature: 0.7
     })
   });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(`Gemini API error (${response.status}): ${JSON.stringify(data)}`);
+    throw new Error(`Groq API error (${response.status}): ${JSON.stringify(data)}`);
   }
 
-  const text =
-    data?.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("")
-      .trim() || "";
+  const text = data?.choices?.[0]?.message?.content?.trim() || "";
 
   if (!text) {
-    throw new Error("Empty response received from Gemini API.");
+    throw new Error("Empty response received from Groq API.");
   }
 
   return text;
@@ -64,7 +61,7 @@ Language: ${lang}
 Tone: ${tone}
 Keep it punchy, practical, and easy to record.`;
 
-    const text = await callGemini(prompt);
+    const text = await callGroq(prompt);
     res.json({ text });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -82,7 +79,7 @@ app.post("/api/generate/caption", async (req, res) => {
 Language: ${lang}
 Tone: ${tone}`;
 
-    const text = await callGemini(prompt);
+    const text = await callGroq(prompt);
     res.json({ text });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -100,7 +97,7 @@ app.post("/api/generate/ideas", async (req, res) => {
 Language: ${lang}
 Tone: ${tone}`;
 
-    const text = await callGemini(prompt);
+    const text = await callGroq(prompt);
     res.json({ text });
   } catch (err) {
     res.status(500).json({ error: err.message });
